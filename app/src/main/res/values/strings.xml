@@ -5,7 +5,12 @@
     <string name="notification_channel_description">Screen-on status and controls</string>
     <string name="notification_title">Screen on</string>
     <string name="tap_to_turn_off">Tap to turn off</string>
-    <string name="notification_chip_on">On</string>
+
+    <string name="metric_remaining">Remaining</string>
+    <string name="metric_awake">Awake</string>
+    <string name="metric_display">Display</string>
+    <string name="metric_mode_dim">Dim</string>
+    <string name="metric_mode_bright">Bright</string>
 
     <string name="action_next">Next</string>
     <string name="action_restart">Restart</string>
@@ -15,4 +20,11 @@
     <string name="tile_next">Next timeout</string>
     <string name="tile_restart">Restart timer</string>
     <string name="tile_dimming">Dimming</string>
+
+    <string name="tile_state_off">Off</string>
+    <string name="tile_dimming_allowed">Allowed</string>
+    <string name="tile_dimming_bright">Bright</string>
+    <string name="timeout_indefinite">Indefinite</string>
+    <string name="timeout_minutes">%1$d min</string>
+    <string name="timeout_hours">%1$d hr</string>
 </resources>

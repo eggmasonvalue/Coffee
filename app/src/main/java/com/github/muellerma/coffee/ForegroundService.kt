@@ -27,13 +27,6 @@ class ForegroundService : Service() {
     private var screenOffReceiverRegistered = false
 
     private val stopAtDeadline = Runnable { stopSession() }
-    private val refreshNotification = object : Runnable {
-        override fun run() {
-            if (!isRunning || deadline == null) return
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, createNotification())
-            handler.postDelayed(this, NOTIFICATION_REFRESH_MILLIS)
-        }
-    }
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = stopSession()
@@ -122,7 +115,6 @@ class ForegroundService : Service() {
 
     private fun restartTimer() {
         handler.removeCallbacks(stopAtDeadline)
-        handler.removeCallbacks(refreshNotification)
 
         startedAt = SystemClock.elapsedRealtime()
         val timeout = currentDurationMinutes(this)
@@ -130,7 +122,6 @@ class ForegroundService : Service() {
             ?.let { startedAt + it * 60_000L }
         deadline?.let {
             handler.postDelayed(stopAtDeadline, (it - SystemClock.elapsedRealtime()).coerceAtLeast(0))
-            handler.postDelayed(refreshNotification, NOTIFICATION_REFRESH_MILLIS)
         }
         updateNotification()
         CoffeeTile.updateListeningTiles()
@@ -142,6 +133,7 @@ class ForegroundService : Service() {
         sessionAllowsDimming = null
         handler.removeCallbacksAndMessages(null)
         deadline = null
+        startedAt = 0L
         releaseWakeLock()
         unregisterScreenOffReceiver()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -161,6 +153,7 @@ class ForegroundService : Service() {
         sessionAllowsDimming = null
         handler.removeCallbacksAndMessages(null)
         deadline = null
+        startedAt = 0L
         releaseWakeLock()
         unregisterScreenOffReceiver()
         CoffeeTile.updateListeningTiles()
@@ -202,67 +195,74 @@ class ForegroundService : Service() {
     }
 
     private fun createNotification(): Notification {
-        val progress = Notification.ProgressStyle()
-        val remaining = deadline?.let { (it - SystemClock.elapsedRealtime()).coerceAtLeast(0) }
-        if (remaining == null) {
-            progress.setProgressIndeterminate(true)
+        val accentColor = getColor(R.color.coffee_accent)
+        val allowsDimming = currentAllowsDimming(this)
+        val currentDeadline = deadline
+        val timeMetric = if (currentDeadline != null) {
+            Notification.Metric(
+                Notification.Metric.TimeDifference.forTimer(
+                    currentDeadline,
+                    Notification.Metric.TimeDifference.FORMAT_CHRONOMETER
+                ),
+                getString(R.string.metric_remaining)
+            )
         } else {
-            val totalSeconds = ((deadline!! - startedAt) / 1_000).coerceAtLeast(1).toInt()
-            val elapsedSeconds = (totalSeconds - remaining / 1_000).coerceIn(0, totalSeconds.toLong()).toInt()
-            progress
-                .addProgressSegment(
-                    Notification.ProgressStyle.Segment(totalSeconds)
-                        .setColor(getColor(R.color.coffee_brown))
-                )
-                .setProgress(elapsedSeconds)
+            val baseElapsed = startedAt.takeIf { it > 0L } ?: SystemClock.elapsedRealtime()
+            Notification.Metric(
+                Notification.Metric.TimeDifference.forStopwatch(
+                    baseElapsed,
+                    Notification.Metric.TimeDifference.FORMAT_CHRONOMETER
+                ),
+                getString(R.string.metric_awake)
+            )
         }
+        val displayMetric = Notification.Metric(
+            Notification.Metric.FixedText(
+                getString(if (allowsDimming) R.string.metric_mode_dim else R.string.metric_mode_bright)
+            ),
+            getString(R.string.metric_display)
+        )
+        val metricStyle = Notification.MetricStyle()
+            .addMetric(timeMetric)
+            .addMetric(displayMetric)
+            .setCriticalMetric(0)
 
         return Notification.Builder(this, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_twotone_free_breakfast_24_accent)
+            .setSmallIcon(R.drawable.ic_coffee_symbol)
             .setContentTitle(getString(R.string.notification_title))
-            .setContentText(getString(R.string.tap_to_turn_off))
+            .setSubText(getString(R.string.tap_to_turn_off))
             .setContentIntent(serviceIntent(ACTION_STOP, 0))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setColor(getColor(R.color.coffee_brown))
+            .setShowWhen(false)
+            .setColor(accentColor)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setRequestPromotedOngoing(true)
-            .setStyle(progress)
+            .setStyle(metricStyle)
             .addAction(
                 Notification.Action.Builder(
-                    Icon.createWithResource(this, R.drawable.ic_baseline_access_time_24),
+                    Icon.createWithResource(this, R.drawable.ic_schedule_rounded),
                     getString(R.string.action_next),
                     serviceIntent(ACTION_NEXT_TIMEOUT, 1)
                 ).build()
             )
             .addAction(
                 Notification.Action.Builder(
-                    Icon.createWithResource(this, R.drawable.ic_baseline_refresh_24),
+                    Icon.createWithResource(this, R.drawable.ic_refresh_rounded),
                     getString(R.string.action_restart),
                     serviceIntent(ACTION_RESTART_TIMEOUT, 2)
                 ).build()
             )
             .addAction(
                 Notification.Action.Builder(
-                    Icon.createWithResource(this, R.drawable.ic_baseline_brightness_medium_24),
+                    Icon.createWithResource(this, R.drawable.ic_brightness_rounded),
                     getString(
-                        if (currentAllowsDimming(this)) R.string.action_bright else R.string.action_dim
+                        if (allowsDimming) R.string.action_bright else R.string.action_dim
                     ),
                     serviceIntent(ACTION_TOGGLE_DIMMING, 3)
                 ).build()
             )
-            .apply {
-                if (remaining == null) {
-                    setShowWhen(false)
-                    setShortCriticalText(getString(R.string.notification_chip_on))
-                } else {
-                    setWhen(System.currentTimeMillis() + remaining)
-                    setShowWhen(true)
-                    setUsesChronometer(true)
-                    setChronometerCountDown(true)
-                }
-            }
             .build()
     }
 
@@ -287,7 +287,6 @@ class ForegroundService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val NOTIFICATION_CHANNEL_ID = "screen_on_status_v3"
         private const val LEGACY_NOTIFICATION_CHANNEL_ID = "screen_on_status_v2"
-        private const val NOTIFICATION_REFRESH_MILLIS = 60_000L
 
         @Volatile
         var isRunning: Boolean = false
