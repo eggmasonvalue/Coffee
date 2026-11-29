@@ -216,20 +216,12 @@ class ForegroundService : Service() {
                 getString(R.string.metric_awake)
             )
         }
-        val displayMetric = Notification.Metric(
-            Notification.Metric.FixedText(
-                getString(if (allowsDimming) R.string.metric_mode_dim else R.string.metric_mode_bright)
-            ),
-            getString(R.string.metric_display)
-        )
         val metricStyle = Notification.MetricStyle()
             .addMetric(timeMetric)
-            .addMetric(displayMetric)
             .setCriticalMetric(0)
 
         return Notification.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_coffee_symbol)
-            .setContentTitle(getString(R.string.notification_title))
             .setSubText(getString(R.string.tap_to_turn_off))
             .setContentIntent(serviceIntent(ACTION_STOP, 0))
             .setOngoing(true)
