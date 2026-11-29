@@ -11,8 +11,8 @@ android {
         applicationId = "com.github.muellerma.coffee"
         minSdk = 37
         targetSdk = 37
-        versionCode = 52
-        versionName = "3.4"
+        versionCode = 53
+        versionName = "3.5"
     }
 
     buildTypes {

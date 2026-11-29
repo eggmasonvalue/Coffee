@@ -229,8 +229,7 @@ class ForegroundService : Service() {
 
         return Notification.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_coffee_symbol)
-            .setContentTitle(getString(R.string.notification_title))
-            .setSubText(getString(R.string.tap_to_turn_off))
+            .setContentTitle(getString(R.string.tap_to_turn_off))
             .setContentIntent(serviceIntent(ACTION_STOP, 0))
             .setOngoing(true)
             .setOnlyAlertOnce(true)

@@ -3,10 +3,9 @@
     <string name="app_name">Coffee</string>
 
     <string name="notification_channel_description">Screen-on status and controls</string>
-    <string name="notification_title">Screen on</string>
     <string name="tap_to_turn_off">Tap to turn off</string>
 
-    <string name="metric_remaining">Remaining</string>
+    <string name="metric_remaining">Awake for</string>
     <string name="metric_awake">Awake</string>
     <string name="metric_display">Display</string>
     <string name="metric_mode_dim">Dim</string>
